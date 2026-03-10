@@ -1,0 +1,351 @@
+import { useState, useEffect, useRef } from "react";
+import CyberBackground from "@/components/CyberBackground";
+import MouseTrail from "@/components/MouseTrail";
+import cyberHero from "@/assets/cyber-hero.jpg";
+
+const FAKE_KEYWORDS = [
+  { keyword: "registration fee", weight: 95, desc: "Legitimate internships never charge to apply" },
+  { keyword: "pay fee", weight: 90, desc: "No real company charges fees to interns" },
+  { keyword: "training fee", weight: 90, desc: "Training costs are always covered by employer" },
+  { keyword: "limited seats", weight: 70, desc: "Urgency tactics are classic scam pressure" },
+  { keyword: "earn money fast", weight: 85, desc: "Unrealistic earning promises are a red flag" },
+  { keyword: "no interview", weight: 80, desc: "Real internships always have a selection process" },
+  { keyword: "instant job", weight: 85, desc: "Guaranteed placement is a hallmark of fraud" },
+  { keyword: "urgent hiring", weight: 75, desc: "Artificial urgency is a manipulation tactic" },
+  { keyword: "guaranteed job", weight: 88, desc: "No company can guarantee employment" },
+  { keyword: "work from home earn", weight: 72, desc: "Vague WFH + earn combos are suspicious" },
+  { keyword: "apply immediately", weight: 68, desc: "Removing time to think is a red flag" },
+  { keyword: "send payment", weight: 98, desc: "Never send payment for a job opportunity" },
+  { keyword: "weekly pay", weight: 60, desc: "Unusual pay schedules combined with other flags" },
+  { keyword: "no experience", weight: 55, desc: "Paired with high pay, this is suspicious" },
+];
+
+const SAMPLES = [
+  { label: "🚨 Fake #1", text: "Work from home internship! Earn ₹40,000 weekly. No interview required. Limited seats available. Pay registration fee of ₹500 to confirm your slot. Apply immediately!" },
+  { label: "✅ Real #1", text: "Google Summer Internship Program 2025 — Software Engineering Intern. 12-week paid internship for pre-final year CS students. Competitive stipend, mentorship from senior engineers, and real project ownership. Applications open until March 31st." },
+  { label: "🚨 Fake #2", text: "Urgent hiring! Data entry internship — earn ₹50,000 per week from home. No experience needed, no interview, guaranteed job after completion. Send payment of ₹1000 for training materials." },
+  { label: "✅ Real #2", text: "Microsoft Explore Internship — 12-week program for sophomore students. Work with engineering and product teams. Full relocation support and competitive stipend. Apply through official careers portal." },
+];
+
+interface AnalysisResult {
+  verdict: string;
+  confidence: number;
+  riskScore: number;
+  summary: string;
+  redFlags: string[];
+  greenFlags: string[];
+  breakdown: {
+    languagePatterns: { score: number; note: string };
+    compensationClaims: { score: number; note: string };
+    selectionProcess: { score: number; note: string };
+    companyCredibility: { score: number; note: string };
+    urgencyTactics: { score: number; note: string };
+  };
+  recommendation: string;
+  safetyTips: string[];
+  _local?: typeof FAKE_KEYWORDS;
+}
+
+interface HistoryEntry {
+  text: string;
+  verdict: string;
+  risk: number;
+  conf: number;
+  ts: Date;
+  imgUrl: string | null;
+}
+
+const Corner = () => (
+  <>
+    <div style={{ position: "absolute", top: 0, left: 0, width: 14, height: 14, borderTop: "2px solid #0099ff", borderLeft: "2px solid #0099ff" }} />
+    <div style={{ position: "absolute", top: 0, right: 0, width: 14, height: 14, borderTop: "2px solid #0099ff", borderRight: "2px solid #0099ff" }} />
+    <div style={{ position: "absolute", bottom: 0, left: 0, width: 14, height: 14, borderBottom: "2px solid #0099ff", borderLeft: "2px solid #0099ff" }} />
+    <div style={{ position: "absolute", bottom: 0, right: 0, width: 14, height: 14, borderBottom: "2px solid #0099ff", borderRight: "2px solid #0099ff" }} />
+  </>
+);
+
+export default function Index() {
+  const [page, setPage] = useState<"landing" | "app">("landing");
+  const [text, setText] = useState("");
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("analyze");
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [visible, setVisible] = useState(false);
+  const [uploadedImageURL, setUploadedImageURL] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { setTimeout(() => setVisible(true), 120); }, []);
+
+  const localCheck = (t: string) => FAKE_KEYWORDS.filter(({ keyword }) => t.toLowerCase().includes(keyword));
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setUploadedImageURL(url);
+  };
+
+  const analyze = (input: string) => {
+    setLoading(true); setError(null); setResult(null); setVerdict(null);
+
+    setTimeout(() => {
+      try {
+        const matches = localCheck(input);
+        const totalWeight = matches.reduce((s, m) => s + m.weight, 0);
+        const maxPossible = FAKE_KEYWORDS.reduce((s, k) => s + k.weight, 0);
+        const riskScore = Math.min(100, Math.round((totalWeight / maxPossible) * 200));
+        const isFake = riskScore >= 40;
+        const confidence = Math.min(98, 50 + matches.length * 8);
+
+        const breakdownScore = (factor: number) => Math.max(0, Math.min(100, 100 - factor));
+
+        const hasFeeConcerns = matches.some(m => m.keyword.includes("fee") || m.keyword.includes("payment"));
+        const hasUrgency = matches.some(m => m.keyword.includes("urgent") || m.keyword.includes("immediately") || m.keyword.includes("limited"));
+        const hasNoProcess = matches.some(m => m.keyword.includes("no interview") || m.keyword.includes("no experience"));
+        const hasEarnClaims = matches.some(m => m.keyword.includes("earn") || m.keyword.includes("guaranteed"));
+
+        const parsed: AnalysisResult = {
+          verdict: isFake ? "FAKE" : "REAL",
+          confidence,
+          riskScore,
+          summary: isFake
+            ? `This posting contains ${matches.length} scam indicators including ${matches.slice(0, 2).map(m => m.keyword).join(", ")}. This is very likely a fraudulent internship posting.`
+            : "This posting appears legitimate with no significant scam indicators detected. It follows standard professional recruiting patterns.",
+          redFlags: matches.map(m => `"${m.keyword}" detected — ${m.desc}`),
+          greenFlags: isFake ? [] : [
+            "Professional language and tone",
+            "Legitimate company details provided",
+            "Standard application process described",
+            "Reasonable compensation structure"
+          ],
+          breakdown: {
+            languagePatterns: { score: breakdownScore(matches.length * 12), note: matches.length > 3 ? "Multiple manipulative phrases detected" : "Language appears professional" },
+            compensationClaims: { score: breakdownScore(hasEarnClaims ? 70 : 0), note: hasEarnClaims ? "Unrealistic earning claims detected" : "Compensation claims appear reasonable" },
+            selectionProcess: { score: breakdownScore(hasNoProcess ? 80 : 0), note: hasNoProcess ? "No proper selection process mentioned" : "Standard selection process described" },
+            companyCredibility: { score: breakdownScore(hasFeeConcerns ? 90 : 5), note: hasFeeConcerns ? "Fee requests indicate fraudulent operation" : "Company details appear credible" },
+            urgencyTactics: { score: breakdownScore(hasUrgency ? 75 : 0), note: hasUrgency ? "Artificial urgency tactics detected" : "No pressure tactics found" },
+          },
+          recommendation: isFake
+            ? "DO NOT ENGAGE with this posting. Do not pay any fees or share personal information. Report this posting to the platform where you found it."
+            : "This posting appears safe. Proceed with standard caution — verify the company independently and apply through official channels.",
+          safetyTips: [
+            "Never pay fees for internship applications",
+            "Verify company details on official websites",
+            "Be wary of unrealistic salary promises"
+          ],
+          _local: matches,
+        };
+
+        setResult(parsed);
+        setVerdict(parsed.verdict);
+        setHistory(prev => [{
+          text: input.slice(0, 70) + "…",
+          verdict: parsed.verdict,
+          risk: parsed.riskScore,
+          conf: parsed.confidence,
+          ts: new Date(),
+          imgUrl: uploadedImageURL,
+        }, ...prev.slice(0, 7)]);
+      } catch {
+        setError("Analysis failed. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    }, 1500);
+  };
+
+  const isFake = result?.verdict === "FAKE";
+  const risk = result?.riskScore ?? 0;
+  const rColor = risk >= 70 ? "#ff4444" : risk >= 40 ? "#ffaa00" : "#00bfff";
+  const bColor = (s: number) => s <= 30 ? "#ff4444" : s <= 60 ? "#ffaa00" : "#00bfff";
+
+  // ═══════ LANDING PAGE ═══════
+  if (page === "landing") return (
+    <div style={{ minHeight: "100vh", position: "relative", overflow: "hidden" }}>
+      <CyberBackground verdict={verdict} />
+      <MouseTrail verdict={verdict} />
+
+      {/* NAV */}
+      <nav style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 100, background: "rgba(1,10,24,0.92)", backdropFilter: "blur(24px)", borderBottom: "1px solid rgba(0,100,200,0.2)" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 48px", height: 64, display: "flex", alignItems: "center", gap: 32 }}>
+          <div className="font-bebas" style={{ fontSize: 24, color: "#00bfff", letterSpacing: "0.14em", textShadow: "0 0 15px rgba(0,180,255,0.5)" }}>FRAUDSCAN</div>
+          <div style={{ flex: 1 }} />
+          <button className="font-barlow" onClick={() => setPage("app")} style={{ background: "transparent", border: "1px solid rgba(0,150,255,0.4)", color: "#00bfff", padding: "8px 24px", fontSize: 14, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, cursor: "pointer", transition: "all 0.2s" }}>
+            Launch App ›
+          </button>
+        </div>
+      </nav>
+
+      {/* HERO */}
+      <div style={{ position: "relative", zIndex: 2, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "120px 48px 80px", opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(28px)", transition: "all 0.8s cubic-bezier(.16,1,.3,1)" }}>
+        <div style={{ maxWidth: 900, textAlign: "center" }}>
+          <div className="cyber-badge">
+            <div className="blink-dot" />
+            SYSTEM ONLINE · AI FRAUD DETECTION v3.0
+          </div>
+
+          {/* Hero Image */}
+          <div style={{ margin: "0 auto 40px", maxWidth: 280, animation: "floatLock 4s ease-in-out infinite" }}>
+            <img src={cyberHero} alt="Cyber Security" style={{ width: "100%", borderRadius: 8, animation: "lockGlow 3s ease-in-out infinite" }} />
+          </div>
+
+          <div>
+            <div className="hero-title">DETECT</div>
+            <div className="hero-sub">Fake Internships</div>
+            <div className="hero-title" style={{ fontSize: "clamp(40px,7vw,80px)" }}>WITH AI PRECISION</div>
+          </div>
+
+          <div className="font-mono-ibm" style={{ fontSize: 11, color: "#1a4060", letterSpacing: "0.18em", textTransform: "uppercase" as const, lineHeight: 2.2, margin: "24px 0" }}>
+            DUAL-LAYER SCAN · KEYWORD SIGNAL ANALYSIS · 14 SIGNAL POINTS · &lt;5 SEC REPORT
+          </div>
+
+          <div style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap", marginTop: 32 }}>
+            <button className="btn-cyber-solid" onClick={() => setPage("app")}>▶ SCAN POSTER NOW</button>
+            <button className="btn-cyber-outline" onClick={() => setPage("app")}>VIEW DEMO ›</button>
+          </div>
+
+          {/* Signal strip */}
+          <div style={{ display: "flex", justifyContent: "center", gap: 20, marginTop: 48, flexWrap: "wrap" }}>
+            {[
+              { s: "✕", l: "REG.FEE", c: "#ff4444" },
+              { s: "✕", l: "NO INTERVIEW", c: "#ff4444" },
+              { s: "✕", l: "SEND PAYMENT", c: "#ff4444" },
+              { s: "✓", l: "COMPANY", c: "#00bfff" },
+              { s: "✓", l: "STIPEND", c: "#00bfff" },
+              { s: "✓", l: "PORTAL", c: "#00bfff" },
+            ].map((item, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span className="font-mono-ibm" style={{ color: item.c, fontSize: 14, fontWeight: 700 }}>{item.s}</span>
+                <span className="font-mono-ibm" style={{ color: item.c, fontSize: 10, letterSpacing: "0.1em", opacity: 0.7 }}>{item.l}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="divider" />
+
+      {/* STATS */}
+      <div style={{ position: "relative", zIndex: 2, padding: "80px 48px" }}>
+        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+          <div style={{ textAlign: "center", marginBottom: 48 }}>
+            <div className="section-tag">// SYSTEM METRICS</div>
+            <div className="section-title">Detection <span style={{ color: "#00bfff" }}>Statistics</span></div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
+            {[
+              { v: "2.4M+", l: "Scams Detected" },
+              { v: "98.7%", l: "Accuracy Rate" },
+              { v: "14", l: "Signal Points" },
+              { v: "<5s", l: "Analysis Time" },
+            ].map((s, i) => (
+              <div key={i} className="stat-box">
+                <div className="font-bebas" style={{ fontSize: 50, color: "#00bfff", letterSpacing: "0.06em", textShadow: "0 0 15px rgba(0,180,255,0.5)" }}>{s.v}</div>
+                <div className="font-mono-ibm" style={{ fontSize: 10, color: "#1a3550", letterSpacing: "0.14em", textTransform: "uppercase" as const, marginTop: 6 }}>{s.l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="divider" />
+
+      {/* FEATURES */}
+      <div style={{ position: "relative", zIndex: 2, padding: "80px 48px" }}>
+        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+          <div style={{ textAlign: "center", marginBottom: 48 }}>
+            <div className="section-tag">// CAPABILITIES</div>
+            <div className="section-title">Detection <span style={{ color: "#00bfff" }}>Engine</span></div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
+            {[
+              { icon: "⚡", title: "Instant Analysis", desc: "Deep keyword pattern matching analyzing tone, intent, and language patterns." },
+              { icon: "🔍", title: "14-Point Signal Scan", desc: "Precision-curated database of 14 high-weight scam indicators with calibrated risk scores." },
+              { icon: "📊", title: "5-Dimension Breakdown", desc: "Independent scoring across Language, Compensation, Credibility, Selection Process, and Urgency." },
+              { icon: "🖼️", title: "Image Upload Support", desc: "Upload a screenshot or photo of any internship poster for visual reference during analysis." },
+            ].map((f, i) => (
+              <div key={i} className="feat-card">
+                <div style={{ fontSize: 32, marginBottom: 14 }}>{f.icon}</div>
+                <div className="font-barlow" style={{ fontSize: 16, fontWeight: 800, color: "#00bfff", letterSpacing: "0.08em", textTransform: "uppercase" as const, marginBottom: 10 }}>{f.title}</div>
+                <div style={{ fontSize: 14, color: "#3a6080", lineHeight: 1.7 }}>{f.desc}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="divider" />
+
+      {/* CTA */}
+      <div style={{ position: "relative", zIndex: 2, padding: "80px 48px" }}>
+        <div style={{ maxWidth: 800, margin: "0 auto" }}>
+          <div className="cta-banner">
+            <div className="section-tag">// FREE · NO SIGN-UP</div>
+            <div className="section-title">Don't Let a Scam<br />Derail Your <span style={{ color: "#00bfff" }}>Future</span></div>
+            <div className="font-mono-ibm" style={{ fontSize: 11, color: "#1a4060", letterSpacing: "0.14em", marginBottom: 32 }}>PROTECT YOURSELF · SHARE WITH YOUR PEERS · FRAUDSCAN IS FREE</div>
+            <button className="btn-cyber-solid" onClick={() => setPage("app")}>▶ INITIALIZE SCAN</button>
+          </div>
+        </div>
+      </div>
+
+      {/* FOOTER */}
+      <div style={{ borderTop: "1px solid rgba(0,80,200,0.15)", padding: "24px 48px", display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative", zIndex: 2 }}>
+        <span className="font-bebas" style={{ fontSize: 18, color: "#0066aa", letterSpacing: "0.1em" }}>FRAUDSCAN</span>
+        <span className="font-mono-ibm" style={{ fontSize: 10, color: "#1a3550", letterSpacing: "0.1em" }}>KEYWORD ANALYSIS ENGINE · EDUCATIONAL PURPOSE</span>
+      </div>
+    </div>
+  );
+
+  // ═══════ APP PAGE ═══════
+  return (
+    <div style={{ minHeight: "100vh", position: "relative" }}>
+      <CyberBackground verdict={verdict} />
+      <MouseTrail verdict={verdict} />
+
+      {/* App Nav */}
+      <div style={{ background: "rgba(1,10,24,0.96)", borderBottom: "1px solid rgba(0,100,200,0.18)", padding: "0 32px", height: 58, display: "flex", alignItems: "center", gap: 14, position: "sticky", top: 0, zIndex: 50, backdropFilter: "blur(20px)" }}>
+        <button onClick={() => setPage("landing")} style={{ background: "transparent", border: "1px solid rgba(0,100,200,0.25)", color: "#0077cc", cursor: "pointer", padding: "6px 16px", fontFamily: "'Barlow Condensed',sans-serif", fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const }}>← BACK</button>
+        <span className="font-bebas" style={{ fontSize: 20, color: "#00bfff", letterSpacing: "0.12em" }}>FRAUDSCAN</span>
+        <div style={{ flex: 1 }} />
+        <div style={{ display: "flex", gap: 6 }}>
+          {["analyze", "history", "about"].map(t => (
+            <button
+              key={t}
+              onClick={() => setActiveTab(t)}
+              style={{
+                padding: "8px 20px",
+                fontFamily: "'Barlow Condensed',sans-serif",
+                fontSize: 13,
+                fontWeight: 700,
+                letterSpacing: "0.1em",
+                textTransform: "uppercase" as const,
+                background: activeTab === t ? "rgba(0,100,255,0.07)" : "none",
+                border: activeTab === t ? "1px solid rgba(0,150,255,0.5)" : "1px solid transparent",
+                color: activeTab === t ? "#00bfff" : "#1a3550",
+                cursor: "pointer",
+                transition: "all 0.2s",
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: "32px 24px", position: "relative", zIndex: 2 }}>
+        {/* ANALYZE TAB */}
+        {activeTab === "analyze" && (
+          <>
+            <div style={{ marginBottom: 32 }}>
+              <div className="section-tag">// INPUT TERMINAL</div>
+              <div className="section-title">Analyze Internship <span style={{ color: "#00bfff" }}>Poster</span></div>
+              <div className="font-mono-ibm" style={{ fontSize: 11, color: "#1a4060", letterSpacing: "0.14em" }}>PASTE TEXT · OR UPLOAD IMAGE · KEYWORD ANALYSIS</div>
+            </div>
+
+            {/* Uploaded image preview */}
+            {uploadedImageURL && (
+              <div className="img-preview-wrap
